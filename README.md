@@ -153,6 +153,7 @@ All scrapes need a residential IP or the proxy pool — stats.wnba.com hangs
 | `ops/commit_raw_json.sh` | Per-season commit+push of captured JSON (both store shapes). Idempotent; the "(Start: YYYY End: YYYY)" subject is parsed downstream. | `git log --oneline` |
 | `scripts/daily_refresh.sh` | Cron entry point: sweep the current season, commit+push. Near-no-op in the offseason. | `tail -f logs/daily_refresh_*.log` |
 | `ops/publish_season_bundles.sh [A:B]` | Builds one tarball per season under `.bundles/` and uploads to the `wnba-stats-raw-json` release. `DRY_RUN=1` to build without uploading; needs authed `gh`. | script stdout |
+| `ops/run_inside_the_game.sh` | nba.com Inside the Game season endpoints (shot quality, gravity; 2025 on), stage 01 narrowed with `--endpoints`. Resumable, run by hand from a residential IP; `USE_PROXY=1` for the pool. | `tail -f logs/inside_the_game.log` |
 | `ops/refill_empty_payloads.sh` + `python/wnba_stats_20_refill_empty.py` | Repair pair for `{}` payloads persisted before the empty-payload guard: shell wrapper handles env/proxy/log, the python module deletes files `<= 2` bytes and refetches exactly those tuples. `--check` = census only, no network. | `tail -f logs/wnba_stats_20_refill_empty.log` |
 | `python/wnba_stats_10_leaguegamelog_player_topup.py` | One-off top-up of the player-variant leaguegamelog (`*_p.json`); see its docstring for env caveats. | script stdout |
 | `scripts/_venv.sh` | Sourced by every driver: resolves `SDV_PY` to the repo `.venv` (override with `WNBA_VENV_PYTHON`). Not run directly. | — |
