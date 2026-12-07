@@ -95,6 +95,13 @@ ENDPOINT_MIN_SEASON = {
     # WNBA v2 summary is still live, so neither is wanted here until measured.
     "boxscoresummaryv3": _parked("boxscoresummaryv3"),
     "boxscorehustlev2": _parked("boxscorehustlev2"),
+    # nba.com "Inside the Game" (sdv-py #1598), probed live 2026-12-07 on
+    # stats.nba.com and stats.wnba.com with LeagueID 10: shot quality and gravity
+    # answer for 2025 and 2026 (regular season and playoffs); 2023 and 2024 are
+    # HTTP 500. (The other four of the family are 500 for every WNBA season and
+    # have no WNBA wrapper.) Record: ClaudeCowork notes/2026-12-07-nba-inside-the-game-stats.md.
+    "shotqualityleaders": 2025,
+    "gravityleaders": 2025,
 }
 
 #: Season CEILINGS (see the NBA sibling): consulted by _skip_endpoint; none
@@ -116,6 +123,27 @@ def _skip_endpoint(endpoint: str, season: int) -> bool:
     if season < ENDPOINT_MIN_SEASON.get(endpoint, 0):
         return True
     return season > ENDPOINT_MAX_SEASON.get(endpoint, 9999)
+
+
+_last_call = 0.0
+
+
+def pace() -> None:
+    """Hold each call to at most ``STATS_RATE_HITS`` per ``STATS_RATE_WINDOW`` seconds.
+
+    Env-only, so the pace is re-tunable without a code change. Unset (the
+    default) means no pacing, which leaves the daily pipeline as it was.
+    shortcut: a minimum interval between calls (no bursts), enough for the
+    single-threaded season stage; a threaded caller would need a shared window.
+    """
+    global _last_call
+    hits = float(os.environ.get("STATS_RATE_HITS") or 0)
+    window = float(os.environ.get("STATS_RATE_WINDOW") or 0)
+    if hits > 0 and window > 0:
+        wait = _last_call + window / hits - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+    _last_call = time.monotonic()
 
 
 def _log(msg: str) -> None:

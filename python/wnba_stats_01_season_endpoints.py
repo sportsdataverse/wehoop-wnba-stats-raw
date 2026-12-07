@@ -16,6 +16,17 @@ empty payload would block its own refetch forever -- see stage 20).
     python python/wnba_stats_01_season_endpoints.py 2026
     python python/wnba_stats_01_season_endpoints.py 1996:2026
     python python/wnba_stats_01_season_endpoints.py --check 2026   # size it, fetch nothing
+
+Two flags narrow a run to a single family's backfill (same flags as the NBA twin):
+
+    --endpoints=a,b   capture ONLY these season endpoints (floors still apply)
+    --no-proxy        go direct instead of through the rotating pool
+
+``--no-proxy`` is opt-in and never the default: a season-endpoint backfill is
+tens of calls from a residential IP. Never use it from a datacenter IP, where
+the un-proxied call HANGS rather than failing.
+
+    python python/wnba_stats_01_season_endpoints.py --no-proxy         --endpoints=shotqualityleaders,gravityleaders 2025:2026
 """
 
 from __future__ import annotations
@@ -35,10 +46,24 @@ from wnba_stats_raw_scrape._capture_runtime import (  # noqa: E402
     load_stats_module,
     no_proxy_error,
     open_transport,
+    pace,
     parse_common,
     resolve_store,
     summarize_health,
 )
+
+
+def _only_endpoints(argv: list[str]) -> set[str] | None:
+    """``--endpoints=a,b`` -> ``{"a", "b"}``; ``None`` when the flag is absent.
+
+    An EMPTY value (``--endpoints=``) returns an empty set, not ``None``: "capture
+    nothing" is a legitimate no-op, while silently widening it back to the full
+    sweep would be the opposite of what was asked.
+    """
+    raw = next((a.split("=", 1)[1] for a in argv if a.startswith("--endpoints=")), None)
+    if raw is None:
+        return None
+    return {e.strip() for e in raw.split(",") if e.strip()}
 
 
 def main(argv: list[str]) -> int:
@@ -52,8 +77,14 @@ def main(argv: list[str]) -> int:
         )
         return 0
 
+    only = _only_endpoints(argv)
     store = resolve_store()
-    stats, _game_endpoints, _season_endpoints = load_stats_module()
+    stats, _game_endpoints, season_endpoints = load_stats_module()
+    if only is not None:
+        unknown = sorted(only - set(season_endpoints))
+        if unknown:
+            _log(f"stage 01: --endpoints names no season endpoint: {', '.join(unknown)}")
+            return 2
     from wnba_stats_raw_scrape.endpoints import plan_counts  # noqa: E402
     from wnba_stats_raw_scrape.season_capture import capture_season  # noqa: E402
 
@@ -64,16 +95,26 @@ def main(argv: list[str]) -> int:
         f" ({counts['season_calls_per_season']} calls/season)"
     )
 
-    transport, health, pool = open_transport()
-    if not pool:
-        return no_proxy_error()
-    _log(f"proxy pool: {len(pool)} entries")
+    direct = "--no-proxy" in argv
+    if direct:
+        transport, health, pool = None, None, []
+        _log("proxy pool: BYPASSED (--no-proxy) -- calls go direct from this IP")
+    else:
+        transport, health, pool = open_transport()
+        if not pool:
+            return no_proxy_error()
+        _log(f"proxy pool: {len(pool)} entries")
     if check_only:
-        _log("--check: stage sized and proxy pool verified; fetching nothing")
+        _log(
+            "--check: stage sized; "
+            + ("going direct, no pool to verify" if direct else "proxy pool verified")
+            + "; fetching nothing"
+        )
         return 0
 
     def _season_fetch(endpoint: str, kwargs: dict) -> object:
         fn = getattr(stats, f"{STATS_PREFIX}_{endpoint}")
+        pace()
         return fn(return_parsed=False, transport=transport, **kwargs)
 
     # SEASON_REFRESH=1 (run_pipeline.sh daily mode) re-fetches existing payloads so
@@ -84,6 +125,10 @@ def main(argv: list[str]) -> int:
     written = skipped = failed = 0
     for season in seasons:
         skip_eps = {e for e in ENDPOINT_MIN_SEASON if _skip_endpoint(e, season)}
+        if only is not None:
+            # The allowlist NARROWS; it never un-parks: an endpoint below its floor
+            # stays skipped even when named.
+            skip_eps |= set(season_endpoints) - only
         w, s, f = capture_season(
             season,
             store,
@@ -100,7 +145,8 @@ def main(argv: list[str]) -> int:
         skipped += s
         failed += f
 
-    summarize_health(health)
+    if health is not None:  # --no-proxy has no pool to report on
+        summarize_health(health)
     _log(f"stage 01 complete: {written} written, {skipped} already present, {failed} failed")
     return 0
 

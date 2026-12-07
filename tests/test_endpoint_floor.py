@@ -34,3 +34,11 @@ def test_wnba_measured_floors() -> None:
     ):
         assert _skip_endpoint(ep, floor - 1), f"{ep} must skip below {floor}"
         assert not _skip_endpoint(ep, floor), f"{ep} must sweep at {floor}"
+
+
+def test_inside_the_game_floors() -> None:
+    """WNBA shot quality and gravity answer for 2025 and 2026; 2024 is HTTP 500
+    (probed 2026-12-07). WNBA seasons are calendar years."""
+    for ep in ("shotqualityleaders", "gravityleaders"):
+        assert _skip_endpoint(ep, 2024)
+        assert not _skip_endpoint(ep, 2025)
