@@ -40,6 +40,6 @@ rc=$?
 # season's capture, which otherwise froze at its first write (2026 stopped at Jul 22).
 if [ "$rc" -eq 0 ]; then
   refresh=""; [ "${SEASON_REFRESH:-0}" = 1 ] && refresh="--refresh"
-  PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 "$PY" python/wnba_stats_10_leaguegamelog_player_topup.py $refresh "$SEASONS" || rc=$?
+  PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 "$PY" python/wnba_stats_10_leaguegamelog_player_topup.py ${refresh:+"$refresh"} "$SEASONS" || rc=$?
 fi
 exit "$rc"

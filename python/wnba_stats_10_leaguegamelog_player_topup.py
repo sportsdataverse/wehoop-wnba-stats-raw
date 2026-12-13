@@ -78,25 +78,67 @@ def _proxy_provider() -> SessionTransport | None:
 
 
 def _seasons(args: list[str]) -> range:
-    """``[]`` -> 1997-2026; ``["a:b"]`` / ``["a"]`` (stage 01's SEASONS spec); ``["a", "b"]`` -> a-b."""
+    """``[]`` -> 1997 through this year; ``["a:b"]`` / ``["a"]`` (stage 01's SEASONS spec); ``["a", "b"]`` -> a-b."""
     if not args:
-        return range(1997, 2027)
+        return range(1997, time.gmtime().tm_year + 1)
     if len(args) == 1:
         lo, _, hi = args[0].partition(":")
         return range(int(lo), int(hi or lo) + 1)
     return range(int(args[0]), int(args[1]) + 1)
 
 
-def _rows(payload: dict | None) -> int:
-    return sum(len(rs.get("rowSet") or []) for rs in (payload or {}).get("resultSets", []))
+# a coding or contract error (a renamed sdv-py argument, say) is raised, never kept as a stale capture
+_BUG = (TypeError, AttributeError, KeyError, ImportError, NameError)
+
+
+def _games(payload: object) -> dict[str, str]:
+    """``{GAME_ID: GAME_DATE}`` of a leaguegamelog payload; ValueError on any other shape (stats.wnba.com changed it)."""
+    sets = payload.get("resultSets") if isinstance(payload, dict) else None
+    if not isinstance(sets, list) or not all(
+        isinstance(rs, dict)
+        and isinstance(rs.get("headers"), list)
+        and isinstance(rs.get("rowSet"), list)
+        for rs in sets
+    ):
+        raise ValueError("leaguegamelog payload has no resultSets[].headers/rowSet")
+    out: dict[str, str] = {}
+    for rs in sets:
+        h = rs["headers"]
+        if rs["rowSet"] and not {"GAME_ID", "GAME_DATE"} <= set(h):
+            raise ValueError(f"leaguegamelog rows lack GAME_ID/GAME_DATE: {h}")
+        for r in rs["rowSet"]:
+            out[str(r[h.index("GAME_ID")])] = str(r[h.index("GAME_DATE")])[:10]
+    return out
+
+
+def _held_games(out: Path) -> dict[str, str]:
+    """The capture on disk's games; an unreadable file holds none (a refresh overwrites it)."""
+    try:
+        return _games(json.loads(out.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
+        print(f"::warning::{out}: unreadable ({exc}); a refresh overwrites it")
+        return {}
 
 
 def _write(out: Path, payload: dict) -> None:
-    """Atomic: a crash mid-write leaves the previous capture, never a truncated one."""
+    """Atomic: a crash mid-write leaves the previous capture, never a truncated one or a stray temp file."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload), encoding="utf-8")
-    os.replace(tmp, out)
+    try:
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _staler(new: dict[str, str], old: dict[str, str]) -> str | None:
+    """Why the answer is staler than the file (it drops a game or ends earlier), or None. A correction that changes
+    rows within the same games is written."""
+    if missing := sorted(set(old) - set(new)):
+        return f"{len(missing)} games on disk are missing from the answer (e.g. {missing[0]})"
+    if old and max(new.values(), default="") < max(old.values()):
+        return f"the answer ends {max(new.values(), default='-')}, the file {max(old.values())}"
+    return None
 
 
 def main() -> int:
@@ -112,7 +154,7 @@ def main() -> int:
             payload = None
             kept = (
                 out.exists()
-            )  # a refresh: the capture on disk stands unless a fuller one replaces it
+            )  # a refresh: the capture on disk stands unless a fresher one replaces it
             tries = 1 if kept else RETRIES
             for attempt in range(1, tries + 1):
                 try:
@@ -125,25 +167,36 @@ def main() -> int:
                         transport=provider,
                     )
                     break
-                except Exception as exc:  # timeout = throttled; pause and retry
+                except _BUG:
+                    raise
+                except Exception as exc:  # network: a timeout is throttling; pause and retry
                     print(f"retry {attempt}/{tries} {year} {stype}: {exc}")
                     if attempt == tries:
                         if kept:
                             print(
-                                f"KEPT {year} {stype}: refresh failed, the capture on disk stands"
+                                f"::warning::KEPT {year} {stype}: refresh failed ({exc}); the capture stands"
                             )
                             break
                         raise
                     time.sleep(RETRY_PAUSE_S)
-            rows = _rows(payload)
-            old = _rows(json.loads(out.read_text(encoding="utf-8"))) if kept and rows else 0
-            if not rows:
+            if payload is None:
+                time.sleep(DELAY_S)
+                continue
+            new = _games(payload)  # raises on a changed shape
+            why = _staler(new, _held_games(out)) if kept else None
+            if not new:
                 print(f"EMPTY {year} {stype}: not written")
-            elif rows < old:
-                print(f"KEPT {year} {stype}: {rows} rows answered, the file holds {old}")
+            elif why:
+                print(f"::warning::KEPT {year} {stype}: {why}")
             else:
-                _write(out, payload)
-                print(f"wrote {year} {stype}: {rows} rows")
+                try:
+                    _write(out, payload)
+                except OSError as exc:  # Windows: a scanner holding the target
+                    if not kept:
+                        raise
+                    print(f"::warning::KEPT {year} {stype}: write failed ({exc})")
+                else:
+                    print(f"wrote {year} {stype}: {len(new)} games")
             time.sleep(DELAY_S)
     return 0
 
