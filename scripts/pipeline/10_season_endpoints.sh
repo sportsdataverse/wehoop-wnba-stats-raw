@@ -32,3 +32,14 @@ export SDV_PY_WNBA_STATS_TIMEOUT="${SDV_PY_WNBA_STATS_TIMEOUT:-90}"
 echo "[$STAGE] $SEASONS (workers=$SCRAPE_WORKERS timeout=${SDV_PY_WNBA_STATS_TIMEOUT}s)"
 # Resume is presence-on-disk, so Ctrl-C + rerun is always safe.
 PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 "$PY" python/wnba_stats_01_season_endpoints.py "$SEASONS"
+rc=$?
+
+# Player-mode leaguegamelog ({season_type}_p.json): stage 01 captures only the team
+# variant. One call per season type; wehoop-wnba-stats-data builds player game logs
+# and the box prior from it. Daily mode (SEASON_REFRESH=1) re-fetches the current
+# season's capture, which otherwise froze at its first write (2026 stopped at Jul 22).
+if [ "$rc" -eq 0 ]; then
+  refresh=""; [ "${SEASON_REFRESH:-0}" = 1 ] && refresh="--refresh"
+  PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 "$PY" python/wnba_stats_10_leaguegamelog_player_topup.py $refresh "$SEASONS" || rc=$?
+fi
+exit "$rc"

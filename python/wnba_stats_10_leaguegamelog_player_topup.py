@@ -1,15 +1,20 @@
-"""One-off top-up: capture player-variant leaguegamelog into the raw store.
+"""Top-up: capture player-variant leaguegamelog into the raw store.
 
 The season sweep captured leaguegamelog with the default player_or_team="T"
 (``{season_type}.json``); the player variant lands additively beside it as
 ``{season_type}_p.json`` — same convention as hoopR-nba-stats-raw. Skips
-files that already exist, never writes an empty payload.
+files that already exist, never writes an empty payload. ``--refresh``
+re-fetches captures that exist (the current season changes daily; stage 10
+passes it in daily mode, as the NBA twin does). A refresh that fails raises
+and one that answers no rows keeps the file.
 
 Run from a residential IP, or with PROXY_ENDPOINT/PROXY_KEY/PROXY_PKG set
 (stats.wnba.com hangs, rather than errors, on a datacenter IP -- see
 ``_proxy_provider``)::
 
     python python/wnba_stats_10_leaguegamelog_player_topup.py [start_year] [end_year]
+    python python/wnba_stats_10_leaguegamelog_player_topup.py --refresh 2026
+    python python/wnba_stats_10_leaguegamelog_player_topup.py 2020:2026
 
 Note: the private ``STATS_RATE_DELAY_S`` / ``STATS_RATE_RETRIES`` /
 ``STATS_RATE_RETRY_PAUSE_S`` env names below predate the repo convention
@@ -69,14 +74,24 @@ def _proxy_provider() -> SessionTransport | None:
     return SessionTransport(RoundRobin(proxies, health=health), health)
 
 
+def _seasons(args: list[str]) -> range:
+    """``[]`` -> 1997-2026; ``["a:b"]`` / ``["a"]`` (stage 01's SEASONS spec); ``["a", "b"]`` -> a-b."""
+    if not args:
+        return range(1997, 2027)
+    if len(args) == 1:
+        lo, _, hi = args[0].partition(":")
+        return range(int(lo), int(hi or lo) + 1)
+    return range(int(args[0]), int(args[1]) + 1)
+
+
 def main() -> int:
-    lo = int(sys.argv[1]) if len(sys.argv) > 1 else 1997
-    hi = int(sys.argv[2]) if len(sys.argv) > 2 else 2026
+    refresh = "--refresh" in sys.argv[1:]
+    seasons = _seasons([a for a in sys.argv[1:] if a != "--refresh"])
     provider = _proxy_provider()
-    for year in range(lo, hi + 1):
+    for year in seasons:
         for stype, slug in SEASON_TYPES.items():
             out = STORE / str(year) / f"{slug}.json"
-            if out.exists():
+            if out.exists() and not refresh:
                 print(f"skip {year} {stype}: exists")
                 continue
             payload = None
