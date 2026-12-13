@@ -4,9 +4,12 @@ The season sweep captured leaguegamelog with the default player_or_team="T"
 (``{season_type}.json``); the player variant lands additively beside it as
 ``{season_type}_p.json`` — same convention as hoopR-nba-stats-raw. Skips
 files that already exist, never writes an empty payload. ``--refresh``
-re-fetches captures that exist (the current season changes daily; stage 10
-passes it in daily mode, as the NBA twin does). A refresh that fails raises
-and one that answers no rows keeps the file.
+re-fetches captures that exist (meant for the current season, which changes
+daily; stage 10 passes it in daily mode, as the NBA twin does). A refresh
+makes one attempt (no retry loop on the daily path); when it fails, answers no
+rows or answers fewer rows than the file holds, the file is kept and the run
+goes on. A capture that does not exist yet still retries and raises. Every
+write is atomic (a temp file, then ``os.replace``).
 
 Run from a residential IP, or with PROXY_ENDPOINT/PROXY_KEY/PROXY_PKG set
 (stats.wnba.com hangs, rather than errors, on a datacenter IP -- see
@@ -84,6 +87,18 @@ def _seasons(args: list[str]) -> range:
     return range(int(args[0]), int(args[1]) + 1)
 
 
+def _rows(payload: dict | None) -> int:
+    return sum(len(rs.get("rowSet") or []) for rs in (payload or {}).get("resultSets", []))
+
+
+def _write(out: Path, payload: dict) -> None:
+    """Atomic: a crash mid-write leaves the previous capture, never a truncated one."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(tmp, out)
+
+
 def main() -> int:
     refresh = "--refresh" in sys.argv[1:]
     seasons = _seasons([a for a in sys.argv[1:] if a != "--refresh"])
@@ -95,7 +110,11 @@ def main() -> int:
                 print(f"skip {year} {stype}: exists")
                 continue
             payload = None
-            for attempt in range(1, RETRIES + 1):
+            kept = (
+                out.exists()
+            )  # a refresh: the capture on disk stands unless a fuller one replaces it
+            tries = 1 if kept else RETRIES
+            for attempt in range(1, tries + 1):
                 try:
                     payload = wnba_stats_leaguegamelog(
                         player_or_team_abbreviation="P",
@@ -107,16 +126,23 @@ def main() -> int:
                     )
                     break
                 except Exception as exc:  # timeout = throttled; pause and retry
-                    print(f"retry {attempt}/{RETRIES} {year} {stype}: {exc}")
-                    if attempt == RETRIES:
+                    print(f"retry {attempt}/{tries} {year} {stype}: {exc}")
+                    if attempt == tries:
+                        if kept:
+                            print(
+                                f"KEPT {year} {stype}: refresh failed, the capture on disk stands"
+                            )
+                            break
                         raise
                     time.sleep(RETRY_PAUSE_S)
-            rows = sum(len(rs.get("rowSet") or []) for rs in (payload or {}).get("resultSets", []))
+            rows = _rows(payload)
+            old = _rows(json.loads(out.read_text(encoding="utf-8"))) if kept and rows else 0
             if not rows:
                 print(f"EMPTY {year} {stype}: not written")
+            elif rows < old:
+                print(f"KEPT {year} {stype}: {rows} rows answered, the file holds {old}")
             else:
-                out.parent.mkdir(parents=True, exist_ok=True)
-                out.write_text(json.dumps(payload), encoding="utf-8")
+                _write(out, payload)
                 print(f"wrote {year} {stype}: {rows} rows")
             time.sleep(DELAY_S)
     return 0
