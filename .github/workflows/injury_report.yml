@@ -1,0 +1,82 @@
+name: Save the WNBA injury report
+
+# The league's PDFs stay up only as long as the league keeps them. This saves each finished
+# US Eastern day (python/wnba_stats_04_injury_report.py). It runs here and not in the server's
+# daily refresh because that one stops from November to April and this host refuses its IP.
+# A late start loses nothing: every run covers the last 7 days.
+on:
+  schedule:
+    - cron: '23 6 * * *' # after midnight ET, well before the server's 09:00 ET push
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: 'YYYY-MM-DD or YYYY-MM-DD:YYYY-MM-DD (blank = the last 7 full days)'
+        required: false
+        default: ''
+
+concurrency:
+  group: injury-report
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write # the keep-alive step
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          # not the ~109k captured stats payloads
+          sparse-checkout: |
+            /python/
+            /pyproject.toml
+            /uv.lock
+            /wnba_stats/json/injury_report/
+            /wnba_stats/pdf/injury_report/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --frozen --no-dev
+
+      - name: Save the reports
+        id: save
+        env:
+          DATES: ${{ inputs.dates }}
+          PYTHONUNBUFFERED: '1'
+        run: .venv/bin/python python/wnba_stats_04_injury_report.py ${DATES:+"$DATES"}
+
+      - name: Commit
+        # also after a failed date: the others are whole and worth keeping
+        if: ${{ !cancelled() && steps.save.outcome != 'skipped' }}
+        run: |
+          mkdir -p wnba_stats/json/injury_report wnba_stats/pdf/injury_report
+          git add -- wnba_stats/json/injury_report wnba_stats/pdf/injury_report
+          n=$(git diff --cached --name-only -- wnba_stats/json | wc -l)
+          if [ "$n" -eq 0 ]; then echo "nothing new to save"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "data(injury-report): save $n report dates"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git fetch -q origin main && git rebase -q origin/main
+          done
+          echo "::error::could not push the saved reports"
+          exit 1
+
+      - name: Keep the schedule on
+        # GitHub turns a public repository's schedules off after 60 days without a commit, and
+        # the off-season is six months. Enabling an enabled workflow restarts that clock.
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/injury_report.yml/enable"

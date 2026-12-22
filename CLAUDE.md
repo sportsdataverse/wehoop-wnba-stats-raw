@@ -1,34 +1,27 @@
 # CLAUDE.md — wehoop-wnba-stats-raw
 
-**Placeholder repo** reserved for a future disk-backed scraper of the **WNBA Stats
-API** (`stats.wnba.com`, the official NBA-Stats-style tracking/advanced endpoints).
-**It currently holds no scraper code** — verified contents are just `README.md`,
-`LICENSE(.md)`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.gitignore`,
-`.gitattributes`, and the `.Rproj` marker. No `R/`, `python/`, `scripts/`, `wnba/`,
-or `.github/workflows/` tree, and no scraper has ever been committed.
+Raw store of **WNBA Stats API** (`stats.wnba.com`) payloads plus the league's official injury
+report PDFs. Read [`README.md`](README.md) for the layout and [`RUNBOOK.md`](RUNBOOK.md) before
+running or changing a stage. Downstream is
+[`wehoop-wnba-stats-data`](https://github.com/sportsdataverse/wehoop-wnba-stats-data): a push
+under `wnba_stats/json/**` starts its compile, except `injury_report/`. Distinct from
+[`wehoop-wnba-raw`](https://github.com/sportsdataverse/wehoop-wnba-raw) (ESPN).
 
-Reason it can be empty: the WNBA Stats API *is* the raw layer. The parent
-[`wehoop`](https://github.com/sportsdataverse/wehoop) package's `wnba_*()` functions
-hit the API live, and the R-side parser/uploader
-[`wehoop-wnba-stats-data`](https://github.com/sportsdataverse/wehoop-wnba-stats-data)
-caches per-game JSON locally + uploads release assets. So today's flow is
-`stats.wnba.com → wehoop::wnba_*() → wehoop-wnba-stats-data → sportsdataverse-data → wehoop`,
-with **no separate raw cache**. Distinct from
-[`wehoop-wnba-raw`](https://github.com/sportsdataverse/wehoop-wnba-raw) (active ESPN-API
-Python scraper) — different upstream.
+## Commands
 
-## Status / Commands
-There is nothing to run. **Do not invent a scraper** without first confirming the parent
-`wehoop` package (or `wehoop-wnba-stats-data`) can't already serve the data. If a real
-scraper is added, mirror the sister ESPN scraper `wehoop-wnba-raw`: `-s/-e/-r` shell
-flags (`-r true|false` = force re-scrape vs. skip files already on disk), call into
-`sportsdataverse-py` WNBA Stats helpers rather than re-implementing parsing, persist the
-raw response, commit per-game JSON directly to git (the intentional SDV `-raw` pattern),
-and add the daily umbrella workflow + downstream push trigger together (output with no
-consumer is dead data).
+```sh
+uv sync --dev
+uv run pytest -q -m "not archive"      # offline; `archive` tests need the captured store
+uv run ruff check python tests
+```
+
+- Stages are `python/wnba_stats_NN_*.py`; fetching and parsing live in `sportsdataverse-py`, never here.
+- Clone with `--filter=blob:none --sparse`: the store is over 100k files.
+- A cloud session cannot reach `stats.wnba.com`; the injury report is on another host and is
+  saved by GitHub Actions (`.github/workflows/injury_report.yml`).
 
 ## Gotchas — stats.wnba.com handling (the non-obvious part)
-Any future scraper here must replicate the WNBA Stats request convention that lives in
+Any scraper here must follow the WNBA Stats request convention that lives in
 `wehoop` (`R/utils_wnba_stats.R`, `request_with_proxy`) — un-proxied / header-less calls
 to `stats.wnba.com` time out:
 - **Load-bearing headers**: `Host: stats.wnba.com`, a desktop-Chrome `User-Agent`,
@@ -48,4 +41,4 @@ to `stats.wnba.com` time out:
 Conventional Commits (`feat(scrape):`, `fix(scrape):`, `ci:`, `docs:`).
 **Never add AI co-author / `Co-Authored-By` trailers to commits.**
 
-Refs: `wehoop` (SDK + shared WNBA Stats conventions) · `wehoop-wnba-stats-data` (downstream parser/uploader) · `sportsdataverse-py` (the layer a scraper should call into).
+Refs: `wehoop` (SDK + shared WNBA Stats conventions) · `wehoop-wnba-stats-data` (downstream parser/uploader) · `sportsdataverse-py` (the layer the stages call into).

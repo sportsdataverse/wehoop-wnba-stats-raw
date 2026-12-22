@@ -42,6 +42,11 @@ for season in $seasons; do
   fi
   n=$(git diff --cached --name-only | wc -l)
   git commit -m "WNBA Stats Raw Update (Start: $season End: $season)"
-  git push origin main
+  # The injury-report workflow also pushes to main overnight, so this checkout can be behind.
+  git push origin main || {
+    git fetch --quiet origin main
+    git rebase --quiet --merge --autostash origin/main
+    git push origin main
+  }
   echo "[$(date -u '+%F %TZ')] pushed season $season ($n files)"
 done
