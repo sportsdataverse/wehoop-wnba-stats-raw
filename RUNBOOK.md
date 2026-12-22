@@ -39,6 +39,7 @@ convention as the `-data` siblings' `wnba_stats_NN_*_creation.py`.
 | 01 | `wnba_stats_01_season_endpoints.py` | season-level payloads | — | `10_season_endpoints.sh` |
 | 02 | `wnba_stats_02_game_endpoints.py` | one payload per game per endpoint | `leaguegamelog` on disk | `11_game_endpoints.sh` |
 | 03 | `wnba_stats_03_period_boxscores.py` | per-period boxscores | `leaguegamelog` + each game's `playbyplayv3` on disk | `12_period_boxscores.sh` |
+| 04 | `wnba_stats_04_injury_report.py` | the official injury report, one file per date | the league's PDFs, not `stats.wnba.com` | `.github/workflows/injury_report.yml` |
 | 10 | `wnba_stats_10_leaguegamelog_player_topup.py` | PLAYER variant of `leaguegamelog` | — | **no mode** — run manually |
 | 20 | `wnba_stats_20_refill_empty.py` | repair: empty `{}` payloads | the store | `20_refill_empty.sh` |
 | 99 | `wnba_stats_99_schedule_master_creation.py` | schedule master + coverage index | the whole store | `30_schedule_master.sh` |
@@ -47,7 +48,7 @@ Bands, so a new stage never renumbers its neighbours: **01-09** capture scopes,
 **10-19** additive top-ups, **20-29** repair, **99** index rebuild. A retired
 stage leaves a HOLE — the numbers must mean the same thing in the WWNBA twin.
 
-Every capture stage takes the same CLI: `[--check] [--game-ids=FILE] LO:HI`.
+Stages 01 to 03 take the same CLI: `[--check] [--game-ids=FILE] LO:HI`.
 `--check` sizes the work and verifies the proxy pool without fetching.
 
 Unnumbered modules are **import seams**, not stages — no `main()`, they capture
@@ -102,6 +103,29 @@ in-repo workflow is offline tests. A cold backfill should be run by hand from a
 residential IP, under tmux, with `ops/supervise_sweep.sh` as the
 crash-restart wrapper and `ops/commit_loop.sh` committing finished seasons
 on a timer so a crashed box cannot lose gigabytes of captured work.
+
+The one exception is the injury report (stage 04, next section).
+
+## Injury report (GitHub Actions, nightly)
+
+`.github/workflows/injury_report.yml` runs stage 04 every night after midnight ET, all year. It
+saves the last 7 finished days that are not saved yet:
+
+- `wnba_stats/json/injury_report/{YYYY}/{date}.json`: the parsed rows of every report that changed,
+  plus every time asked and every time published.
+- `wnba_stats/pdf/injury_report/{YYYY}/{date}.tar.xz`: the PDFs of those same reports.
+
+The source is `ak-static.cms.nba.com`, not `stats.wnba.com`. It refuses the droplet's IP,
+and the droplet cron stops from November to April, so this runs on GitHub. The archive starts
+2026-05-07. A date without a file had no report (the off-season, the All-Star break).
+
+- **By hand:** run the workflow with a `dates` range, or
+  `python python/wnba_stats_04_injury_report.py 2026-05-07:2026-05-31` (`--check` sizes it).
+- **Red run:** a date that failed is not saved and is asked again for 7 nights; after that, give
+  its range by hand. In June to September the run also fails after 21 days without a report,
+  since a moved archive looks the same as a quiet day.
+- **Pushes:** the workflow pushes to `main`, so `ops/commit_raw_json.sh` rebases when it is behind.
+  The data-repo trigger ignores the injury report files.
 
 ## Rate tuning is env-only
 

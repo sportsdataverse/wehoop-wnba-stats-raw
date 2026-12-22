@@ -11,6 +11,8 @@ on:
   push:
     paths:
       - 'wnba_stats/json/**'
+      # wehoop-wnba-stats-data does not read these, so they must not start a compile
+      - '!wnba_stats/json/injury_report/**'
   workflow_dispatch:
 
 name: wehoop WNBA Stats Data trigger

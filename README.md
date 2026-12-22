@@ -135,12 +135,15 @@ not run order.
 3. **Repair** (as needed): `bash ops/refill_empty_payloads.sh --check`
    to census empty `{}` payloads, then run without `--check` from a
    residential IP to refetch them.
-4. **Publish** (after a backfill or season close): `bash
+4. **Injury report** (nightly, GitHub Actions, all year):
+   `.github/workflows/injury_report.yml` saves the league's official injury
+   report PDFs and their rows. See [RUNBOOK.md](RUNBOOK.md#injury-report-github-actions-nightly).
+5. **Publish** (after a backfill or season close): `bash
    ops/publish_season_bundles.sh` — a real pipeline stage, not optional:
    `wehoop-wnba-stats-data`'s full rebuilds consume its per-season tarballs
    instead of ~100k per-file GETs.
 
-All scrapes need a residential IP or the proxy pool — stats.wnba.com hangs
+All `stats.wnba.com` scrapes need a residential IP or the proxy pool — it hangs
 (does not error) on datacenter IPs.
 
 ## Ops scripts
@@ -249,6 +252,7 @@ Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `s
 - `python/wnba_stats_01_season_endpoints.py`
 - `python/wnba_stats_02_game_endpoints.py`
 - `python/wnba_stats_03_period_boxscores.py`
+- `python/wnba_stats_04_injury_report.py`
 - `python/wnba_stats_10_leaguegamelog_player_topup.py`
 - `python/wnba_stats_20_refill_empty.py`
 - `python/wnba_stats_99_schedule_master_creation.py`
