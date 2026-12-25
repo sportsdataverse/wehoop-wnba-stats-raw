@@ -78,6 +78,11 @@ ENDPOINT_MIN_SEASON = {
     "leaguedashptdefend": 2023,
     "leagueseasonmatchups": 2023,
     "playergamelogs": 2018,
+    # Every capture checked before 2023 (all of 2015-2022, and 1997, 2001, 2005,
+    # 2009, 2012 and 2014) is an empty envelope. Without a floor each would be
+    # asked for again.
+    "boxscorematchupsv3": 2023,
+    "boxscoredefensivev2": 2023,
     # teamgamelogs was floored 2018 by analogy with playergamelogs; the
     # acceptance census then showed rows back to 2000. Measured, not assumed.
     "teamgamelogs": 2000,
@@ -144,6 +149,48 @@ def pace() -> None:
         if wait > 0:
             time.sleep(wait)
     _last_call = time.monotonic()
+
+
+#: V2 per-game endpoints where a played game has rows in every result set.
+_ROWS_IN_EVERY_SET = {"gamerotation", "infographicfanduelplayer"}
+
+
+def is_v3_game_shell(path: Path) -> bool:
+    """True when a per-game capture is a placeholder, not data.
+
+    stats.wnba.com answers the tracking endpoints for a finished game with a valid
+    envelope and no teams until tracking is posted (hours later), and
+    presence-on-disk resume never looked at the file again. In 2026 that left 134
+    of 353 games without ``boxscoredefensivev2`` and ``boxscorematchupsv3``, and 132
+    without ``boxscoreplayertrackv3``. Any unreadable file also counts.
+
+    The rule is the NBA twin's, so it also covers ``boxscoresummaryv3`` with no
+    inactives on a final game, ``playbyplayv3`` with no actions, and ``gamerotation``
+    or ``infographicfanduelplayer`` with a result set that has no rows. No WNBA
+    capture of 2020, 2023, 2025 or 2026 has the last three faults.
+    """
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(payload, dict):
+        return False
+    summary = payload.get("boxScoreSummary")
+    if isinstance(summary, dict):
+        teams = [summary.get("homeTeam"), summary.get("awayTeam")]
+        return summary.get("gameStatus") == 3 and all(
+            isinstance(t, dict) and not t.get("inactives") for t in teams
+        )
+    game = payload.get("game")
+    if isinstance(game, dict) and "actions" in game:
+        return not game["actions"]
+    if payload.get("resource") in _ROWS_IN_EVERY_SET:
+        return any(not s.get("rowSet") for s in payload.get("resultSets") or [{}])
+    for key, body in payload.items():
+        if key.startswith("boxScore") and isinstance(body, dict) and "homeTeam" in body:
+            teams = [body["homeTeam"], body.get("awayTeam")]
+            return all(not (t or {}).get("teamId") for t in teams)
+    return False
 
 
 def _log(msg: str) -> None:

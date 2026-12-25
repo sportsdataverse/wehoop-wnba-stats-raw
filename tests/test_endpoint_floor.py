@@ -42,3 +42,11 @@ def test_inside_the_game_floors() -> None:
     for ep in ("shotqualityleaders", "gravityleaders"):
         assert _skip_endpoint(ep, 2024)
         assert not _skip_endpoint(ep, 2025)
+
+
+def test_matchup_and_defense_box_floors() -> None:
+    """Every stored file before 2023 is an empty envelope; 161 of 260 games of
+    2023 have rows (counted in the store 2026-12-25)."""
+    for ep in ("boxscorematchupsv3", "boxscoredefensivev2"):
+        assert _skip_endpoint(ep, 2022)
+        assert not _skip_endpoint(ep, 2023)
