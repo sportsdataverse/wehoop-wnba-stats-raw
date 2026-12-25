@@ -129,7 +129,7 @@ one, check that two seasons' files differ.
 Most people want the finished tables, not these files. [`wehoop`](https://wehoop.sportsdataverse.org/) loads them in R, and
 [`sportsdataverse`](https://py.sportsdataverse.org/) loads them in Python.
 
-- **Reprocess or recreate:** every sweep skips files already saved, so running one again fetches only what is missing. To fetch a file again, delete it first.
+- **Reprocess or recreate:** a backfill skips files already saved, so running it again fetches only what is missing. To fetch a file again, delete it first. The daily refresh fetches the current season's season-level files again each time.
 - **To rebuild the tables** from the saved files, use `wehoop-wnba-stats-data`.
 - **Each script's header comment is its full documentation.** Read it before you run one.
 
@@ -285,11 +285,11 @@ Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `s
   uv sync --frozen --dev
   uv run pytest -q -m "not archive"
   uv run ruff check python tests
-  for f in scripts/*.sh; do bash -n "$f"; done
+  (for f in scripts/*.sh; do bash -n "$f" || exit 1; done)
   ```
 
 - **Secrets (names only):** `SDV_GH_TOKEN` lets a push start the build in `wehoop-wnba-stats-data`.
-- Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the commit and pull request rules; run the checks above instead of its R package steps.
 
 ## **The SportsDataverse**
 
