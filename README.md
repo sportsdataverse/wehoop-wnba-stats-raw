@@ -1,26 +1,23 @@
-# wehoop-wnba-stats-raw
+# **wehoop-wnba-stats-raw** <a href='https://wehoop.sportsdataverse.org/'><img alt="wehoop hex logo" src='https://raw.githubusercontent.com/sportsdataverse/wehoop/main/logo.png' align="right" width="20%" min-width="100px"/></a>
 
-Raw cache of WNBA Stats API (`stats.wnba.com`) payloads. Scrapers live in
-`python/`, bash entry points in `scripts/`, and captures land under
-`wnba_stats/json/{endpoint}/{season}/{variant|game_id}.json` (league-level
-endpoints write a flat `{endpoint}/{season}.json`). Downstream:
-`wehoop-wnba-data` builds tidy datasets from this store.
+**Raw stats.wnba.com data: one JSON file per game, endpoint and season, saved daily in season and built into tables by `wehoop-wnba-stats-data`.**
 
-**The season in a path is a claim about the payload, not just a filename.**
-`{endpoint}/2013.json` holds the payload the API returned *filtered to 2013* —
-verified for `drafthistory` on 2026-08-12, where the 30 per-season files are
-mutually distinct and each echoes its own `"Season"`. It was briefly untrue:
-`_SEASON_PARAMS` matched season parameters by exact name and `drafthistory`
-alone spells its season `season_year_nullable`, so the filter was dropped and
-the sweep wrote the same full-history payload under all 30 seasons (sdv-py
-b17685a6). An unfiltered call that answers with *everything* rather than
-nothing is the quiet failure to watch for when adding an endpoint: check that
-two seasons differ, not just that the file is non-empty.
+<!-- badges: start -->
 
-Each script's header comment is the authoritative doc — read it before
-running. This section is the map, not the manual.
+[![tests](https://img.shields.io/github/actions/workflow/status/sportsdataverse/wehoop-wnba-stats-raw/tests.yml?branch=main&label=tests&logo=github&style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/actions/workflows/tests.yml?query=branch%3Amain)
+[![orphan scripts](https://img.shields.io/github/actions/workflow/status/sportsdataverse/wehoop-wnba-stats-raw/orphan_scripts.yml?branch=main&label=orphan%20scripts&logo=github&style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/actions/workflows/orphan_scripts.yml?query=branch%3Amain)
+[![injury report](https://img.shields.io/github/actions/workflow/status/sportsdataverse/wehoop-wnba-stats-raw/injury_report.yml?branch=main&label=injury%20report&logo=github&style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/actions/workflows/injury_report.yml?query=branch%3Amain)
+[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-blue.svg?style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/blob/main/LICENSE)
+[![Contributors](https://img.shields.io/github/contributors/sportsdataverse/wehoop-wnba-stats-raw?style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/graphs/contributors)
+[![GitHub stars](https://img.shields.io/github/stars/sportsdataverse/wehoop-wnba-stats-raw?logo=github&style=for-the-badge)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw)
+[![X Follow](https://img.shields.io/twitter/follow/SportsDataverse?color=blue&label=%40SportsDataverse&logo=x&style=for-the-badge)](https://x.com/SportsDataverse)
 
-## wehoop WNBA Stats workflow diagram
+<!-- badges: end -->
+
+## **wehoop WNBA Stats workflow diagram**
+
+This repository saves what stats.wnba.com returns. [`wehoop-wnba-stats-data`](https://github.com/sportsdataverse/wehoop-wnba-stats-data)
+compiles it into one table per season and publishes the releases.
 
 ```mermaid
   graph LR;
@@ -107,23 +104,36 @@ flowchart TB;
 its own `wnba-stats-raw-json` release. Stage numbers are intended build order,
 not run order.
 
-[wehoop-wbb-raw repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wbb-raw)
+## **What it produces**
 
-[wehoop-wbb-data repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wbb-data)
+The files are committed here, one commit per season. A season is the calendar year it is played in.
 
-[wehoop-wnba-raw repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wnba-raw)
+| Folder or file | What it holds |
+|---|---|
+| `wnba_stats/json/{endpoint}/{season}/{game_id}.json` | Play-by-play, box scores and other per-game endpoints |
+| `wnba_stats/json/{endpoint}/{season}/{variant}.json` | Season endpoints, one file per season type and mode |
+| `wnba_stats/json/{endpoint}/{season}.json` | Season endpoints with a single answer, such as the draft |
 
-[wehoop-wnba-data repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wnba-data)
+The whole store is also published as one archive per season on the
+[`wnba-stats-raw-json`](https://github.com/sportsdataverse/wehoop-wnba-stats-raw/releases/tag/wnba-stats-raw-json) release, which is much
+faster than reading the files one by one.
 
-[wehoop-wnba-stats-raw repository (source: WNBA Stats)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw)
+**The season in a path describes the payload.** `{endpoint}/2013.json` holds what the API returned when asked for
+2013. An endpoint that ignores its season filter answers with every season instead of an error, so when you add
+one, check that two seasons' files differ.
 
-[wehoop-wnba-stats-data repository (source: WNBA Stats)](https://github.com/sportsdataverse/wehoop-wnba-stats-data)
+## **Usage**
 
-[ncaa-wbb-hoops-raw repository (source: stats.ncaa.org)](https://github.com/sportsdataverse/ncaa-wbb-hoops-raw)
+### **Use the data**
 
-[ncaa-wbb-hoops-data repository (source: stats.ncaa.org)](https://github.com/sportsdataverse/ncaa-wbb-hoops-data)
+Most people want the finished tables, not these files. [`wehoop`](https://wehoop.sportsdataverse.org/) loads them in R, and
+[`sportsdataverse`](https://py.sportsdataverse.org/) loads them in Python.
 
-## Run order
+- **Reprocess or recreate:** every sweep skips files already saved, so running one again fetches only what is missing. To fetch a file again, delete it first.
+- **To rebuild the tables** from the saved files, use `wehoop-wnba-stats-data`.
+- **Each script's header comment is its full documentation.** Read it before you run one.
+
+### **Run order**
 
 1. **Cold backfill** (rare, multi-hour): `bash scripts/backfill.sh 1997:2026`
    — or, for unattended runs, wrap the sweep in the crash-restart supervisor:
@@ -146,12 +156,12 @@ not run order.
 All `stats.wnba.com` scrapes need a residential IP or the proxy pool — it hangs
 (does not error) on datacenter IPs.
 
-## Ops scripts
+### **Ops scripts**
 
 | Script | What / when | Watch |
 |---|---|---|
 | `scripts/backfill.sh [A:B]` | Full resumable backfill driver (skips on-disk payloads; refuses to run un-proxied). Manual, rare. | `tail -f logs/backfill.log` |
-| `ops/supervise_sweep.sh [A:B]` | Crash-restart wrapper around `python/_capture_runtime.py`: relaunches on abnormal death, stops on "sweep complete", gives up after `MAX_RESTARTS`. Launch under tmux/nohup. | `tail -f logs/watchdog_*.log` |
+| `ops/supervise_sweep.sh [A:B]` | Crash-restart wrapper around the capture stages (10, 11 and 12 of `scripts/run_pipeline.sh`): relaunches when they fail, stops when they all succeed, gives up after `MAX_RESTARTS`. Launch under tmux/nohup. | `tail -f logs/watchdog_*.log` |
 | `ops/commit_loop.sh <pid>` | Commits the store per-season on a timer while a sweep runs, exits when the watched pid dies. Pass the pid — `pgrep` fallback is blind under Git Bash. | `git log --oneline` |
 | `ops/commit_raw_json.sh` | Per-season commit+push of captured JSON (both store shapes). Idempotent; the "(Start: YYYY End: YYYY)" subject is parsed downstream. | `git log --oneline` |
 | `scripts/daily_refresh.sh` | Cron entry point: sweep the current season, commit+push. Near-no-op in the offseason. | `tail -f logs/daily_refresh_*.log` |
@@ -161,7 +171,7 @@ All `stats.wnba.com` scrapes need a residential IP or the proxy pool — it hang
 | `python/wnba_stats_10_leaguegamelog_player_topup.py` | One-off top-up of the player-variant leaguegamelog (`*_p.json`); see its docstring for env caveats. | script stdout |
 | `scripts/_venv.sh` | Sourced by every driver: resolves `SDV_PY` to the repo `.venv` (override with `WNBA_VENV_PYTHON`). Not run directly. | — |
 
-## Env knobs
+### **Settings**
 
 Rate/behavior tuning is env-only — never hardcoded — so a throttled run can
 be re-paced without code edits:
@@ -174,7 +184,7 @@ be re-paced without code edits:
 - `MAX_RESTARTS`, `INTERVAL`, `DRY_RUN`, `BUNDLE_TAG`, `BUNDLE_OUT_DIR` —
   per-script knobs; see the respective headers.
 
-## Repository layout
+## **Repository layout**
 
 <!-- BEGIN GENERATED: layout -->
 
@@ -217,7 +227,7 @@ wehoop-wnba-stats-raw/
 
 <!-- END GENERATED: layout -->
 
-## Reports & explainers
+## **Reports & explainers**
 
 <!-- BEGIN GENERATED: reports -->
 
@@ -227,7 +237,7 @@ wehoop-wnba-stats-raw/
 
 <!-- END GENERATED: reports -->
 
-## Automation & status
+## **Automation & status**
 
 <!-- BEGIN GENERATED: status -->
 
@@ -238,14 +248,24 @@ wehoop-wnba-stats-raw/
 
 <!-- END GENERATED: status -->
 
-## Consumers
+## **Consumers**
 
 The packages that read what this repo produces:
 
-- **R:** [wehoop](https://wehoop.sportsdataverse.org) — docs at <https://wehoop.sportsdataverse.org>
-- **Python:** [`sportsdataverse.wnba (raw-store backend)`](https://github.com/sportsdataverse/sportsdataverse-py) — docs at <https://py.sportsdataverse.org>
+- **R:** [wehoop](https://wehoop.sportsdataverse.org): docs at <https://wehoop.sportsdataverse.org>
+- **Python:** [`sportsdataverse.wnba (raw-store backend)`](https://github.com/sportsdataverse/sportsdataverse-py): docs at <https://py.sportsdataverse.org>
 
-## Stage inventory
+Related repositories:
+
+- [wehoop-wbb-raw repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wbb-raw)
+- [wehoop-wbb-data repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wbb-data)
+- [wehoop-wnba-raw repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wnba-raw)
+- [wehoop-wnba-data repository (source: ESPN)](https://github.com/sportsdataverse/wehoop-wnba-data)
+- [wehoop-wnba-stats-data repository (source: WNBA Stats)](https://github.com/sportsdataverse/wehoop-wnba-stats-data)
+- [ncaa-wbb-hoops-raw repository (source: stats.ncaa.org)](https://github.com/sportsdataverse/ncaa-wbb-hoops-raw)
+- [ncaa-wbb-hoops-data repository (source: stats.ncaa.org)](https://github.com/sportsdataverse/ncaa-wbb-hoops-data)
+
+## **Stage inventory**
 
 Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `scripts/*.sh` drivers by number or name):
 
@@ -257,7 +277,78 @@ Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `s
 - `python/wnba_stats_20_refill_empty.py`
 - `python/wnba_stats_99_schedule_master_creation.py`
 
-## License
+## **Maintainer setup**
+
+- **Python 3 with [uv](https://docs.astral.sh/uv/).** These are the checks `tests.yml` runs:
+
+  ```sh
+  uv sync --frozen --dev
+  uv run pytest -q -m "not archive"
+  uv run ruff check python tests
+  for f in scripts/*.sh; do bash -n "$f"; done
+  ```
+
+- **Secrets (names only):** `SDV_GH_TOKEN` lets a push start the build in `wehoop-wnba-stats-data`.
+- Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## **The SportsDataverse**
+
+`wehoop-wnba-stats-raw` is part of the [SportsDataverse](https://sportsdataverse.org/), a set of
+open-source packages for sports data. It stores the raw stats.wnba.com data behind the tables that `wehoop` and the Python package load.
+
+| Package | Sport / Scope |
+|---|---|
+| [**cfbfastR**](https://cfbfastR.sportsdataverse.org/) | College football |
+| [**hoopR**](https://hoopR.sportsdataverse.org/) | Men's basketball (NBA and NCAA) |
+| [**wehoop**](https://wehoop.sportsdataverse.org/) | Women's basketball (WNBA and NCAA) |
+| [**fastRhockey**](https://fastRhockey.sportsdataverse.org/) | Hockey (NHL and PWHL) |
+| [**baseballr**](https://billpetti.github.io/baseballr/) | Baseball (MLB, MiLB, NCAA) |
+| [**softballR**](https://github.com/sportsdataverse/softballR) | College softball |
+| [**oddsapiR**](https://oddsapiR.sportsdataverse.org/) | Sports betting odds |
+| [**recruitR**](https://recruitR.sportsdataverse.org/) | College football recruiting |
+| [**usfootballR**](https://usfootballR.sportsdataverse.org/) | US soccer |
+| [**cfbseedR**](https://cfbseedR.sportsdataverse.org/) · [**cfb4th**](https://cfb4th.sportsdataverse.org/) | CFB playoff simulation · fourth-down decisions |
+| [**cfbplotR**](https://cfbplotR.sportsdataverse.org/) · [**sdvplotR**](https://sdvplotR.sportsdataverse.org/) · [**sportyR**](https://sportyR.sportsdataverse.org/) | Logos, colors, tables · playing surfaces |
+| [**sportsdataverse-R**](https://r.sportsdataverse.org/) | Umbrella R metapackage |
+| [**sportsdataverse-py**](https://py.sportsdataverse.org/) · [**sportsdataverse.js**](https://js.sportsdataverse.org/) | Python and Node.js |
+
+See the full ecosystem at [sportsdataverse.org](https://sportsdataverse.org/).
+
+## **Follow [wehoop](https://x.com/wehoop) and the [SportsDataverse](https://x.com/SportsDataverse) on X and star this repo**
+
+[![X Follow](https://img.shields.io/twitter/follow/wehoop?color=blue&label=%40wehoop&logo=x&style=for-the-badge)](https://x.com/wehoop)
+[![X Follow](https://img.shields.io/twitter/follow/SportsDataverse?color=blue&label=%40SportsDataverse&logo=x&style=for-the-badge)](https://x.com/SportsDataverse)
+
+[![GitHub stars](https://img.shields.io/github/stars/sportsdataverse/wehoop-wnba-stats-raw.svg?color=eee&logo=github&style=for-the-badge&label=Star%20wehoop--wnba--stats--raw&maxAge=2592000)](https://github.com/sportsdataverse/wehoop-wnba-stats-raw)
+
+## **Our Authors**
+
+- [Saiem Gilani](https://x.com/saiemgilani)
+  <a href="https://x.com/saiemgilani" target="blank"><img src="https://img.shields.io/twitter/follow/saiemgilani?color=blue&label=%40saiemgilani&logo=x&style=for-the-badge" alt="@saiemgilani" /></a>
+  <a href="https://github.com/saiemgilani" target="blank"><img src="https://img.shields.io/github/followers/saiemgilani?color=eee&logo=Github&style=for-the-badge" alt="@saiemgilani" /></a>
+
+- [Geoffery Hutchinson](https://x.com/hutchngo)
+  <a href="https://x.com/hutchngo" target="blank"><img src="https://img.shields.io/twitter/follow/hutchngo?color=blue&label=%40hutchngo&logo=x&style=for-the-badge" alt="@hutchngo" /></a>
+  <a href="https://github.com/hutchngo" target="blank"><img src="https://img.shields.io/github/followers/hutchngo?color=eee&logo=Github&style=for-the-badge" alt="@hutchngo" /></a>
+
+## **Code of Conduct**
+
+This project has a [Code of Conduct](CODE_OF_CONDUCT.md). By contributing, you agree to follow it.
+
+## **Citations**
+
+To cite this data in publications, please use:
+
+```bibtex
+@misc{wehoop_wnba_stats_raw,
+  author = {Gilani, Saiem and Hutchinson, Geoffery},
+  title = {wehoop-wnba-stats-raw: raw WNBA Stats data for the SportsDataverse},
+  url = {https://github.com/sportsdataverse/wehoop-wnba-stats-raw},
+  year = {2023}
+}
+```
+
+## **License**
 
 The data in this repository and its releases is licensed under the [Creative Commons Attribution 4.0 International license (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/); see [LICENSE](LICENSE). You may share and adapt SportsDataverse's part of it for any purpose, including commercially, as long as you give credit. Suggested credit: "Data: SportsDataverse (sportsdataverse.org), CC BY 4.0."
 
