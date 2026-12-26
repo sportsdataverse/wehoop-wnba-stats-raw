@@ -14,7 +14,7 @@ schedule-master rebuild, and neither having the other's.
 | 00 | `00_preflight.sh` | Import preflight, proxy env, and a `--check` on each capture stage that sizes the work without fetching | yes | no |
 | 10 | `10_season_endpoints.sh` | Season-level payloads. Persists `leaguegamelog`, the game index 11 and 12 read back | yes | **yes** |
 | 11 | `11_game_endpoints.sh` | Per-game whole-game payloads | yes | **yes** |
-| 12 | `12_period_boxscores.sh` | Per-period boxscores, sized from each game's persisted play-by-play | yes | **yes** |
+| 12 | `12_period_boxscores.sh` | Per-period boxscores (the four quarters from 2006 on), sized from each game's persisted play-by-play | yes | **yes** |
 | 20 | `20_refill_empty.sh` | Deletes payloads persisted as empty and refetches them | yes | **yes** |
 | 30 | `30_schedule_master.sh` | Rebuilds the schedule master + coverage index | yes | no |
 | 40 | `40_commit.sh` | Commit + push, one commit per season | yes | no |

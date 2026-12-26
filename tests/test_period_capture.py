@@ -17,9 +17,11 @@ from wnba_stats_raw_scrape.period_capture import (
     MAX_PERIODS,
     OT_PERIOD_SECONDS,
     QUARTERS_FROM_SEASON,
+    needs_capture,
     period_elapsed_seconds,
     period_start_range,
     periods_in_game,
+    periods_to_capture,
     regulation_shape,
     season_of,
 )
@@ -76,9 +78,36 @@ def test_window_is_never_the_nba_window() -> None:
 
 
 def test_start_range_is_tenths_with_a_one_second_window() -> None:
-    assert period_start_range(1, 2025) == ("0", "10")
-    assert period_start_range(2, 2025) == ("6000", "6010")
-    assert period_start_range(2, 1998) == ("12000", "12010")
+    """The site counts every quarter as 12 minutes, so a 10-minute one opens 2 minutes in."""
+    assert [period_start_range(p, 2025) for p in (1, 2, 3, 4)] == [
+        ("1200", "1210"),
+        ("8400", "8410"),
+        ("15600", "15610"),
+        ("22800", "22810"),
+    ]
+    assert period_start_range(1, 1998) == ("0", "10")
+
+
+def test_only_quarters_are_captured_from_2006() -> None:
+    assert [periods_to_capture(n, 2026) for n in (4, 5, 6)] == [4, 4, 4]
+    assert periods_to_capture(3, 1998) == 3
+
+
+def test_a_file_from_the_old_windows_is_captured_again(tmp_path: Path) -> None:
+    path = tmp_path / "1022600071.json"
+    assert needs_capture(path, 2026)
+
+    def _write(*times: str) -> None:
+        game = {str(i): {"meta": {"time": t}} for i, t in enumerate(times, 1)}
+        path.write_text(json.dumps(game), encoding="utf-8")
+
+    _write("2026-12-23T07:33:38.3338Z", "2026-12-23T07:37:04.374Z")
+    assert needs_capture(path, 2026)
+    assert not needs_capture(path, 2005)
+    _write("2026-12-24T23:20:00.0Z", "2026-12-26T07:37:04.374Z")
+    assert not needs_capture(path, 2026)
+    path.write_text("{}", encoding="utf-8")
+    assert needs_capture(path, 2026)
 
 
 # -- period discovery --------------------------------------------------------
