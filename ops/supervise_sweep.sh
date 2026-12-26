@@ -2,9 +2,9 @@
 #
 # supervise_sweep.sh
 #
-# Keep python/_capture_runtime.py alive: relaunch on abnormal death, stop
-# cleanly once it prints "sweep complete", give up after MAX_RESTARTS so a
-# real crash loop surfaces instead of spinning forever. The sweep is
+# Keep the capture stages (scripts/run_pipeline.sh, stages 10, 11 and 12) alive:
+# relaunch when they fail or die, stop once they all exit 0, give up after
+# MAX_RESTARTS so a real crash loop surfaces instead of spinning forever. The sweep is
 # idempotent (on-disk payloads are skipped) so each restart resumes.
 #
 # Runs the sweep in the foreground of THIS shell so a silent process death is
@@ -17,10 +17,9 @@ set -u
 # PY: the venv carrying sportsdataverse (the raw store) + curl_cffi. Defaults
 # to this repo's compile sibling; override with SWEEP_PY for other pairs.
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-WNBA_VENV_PYTHON="${SWEEP_PY:-${WNBA_VENV_PYTHON:-}}"
+export WNBA_VENV_PYTHON="${SWEEP_PY:-${WNBA_VENV_PYTHON:-}}"
 # shellcheck source=scripts/_venv.sh
 . "$REPO/scripts/_venv.sh"
-PY="$SDV_PY"
 # The resolver can fall back to an ambient python; sdv_preflight is the check
 # that makes that safe -- see scripts/_venv.sh.
 sdv_preflight sportsdataverse curl_cffi
@@ -33,13 +32,13 @@ log() { echo "[$(date -u '+%F %T')Z] $*" | tee -a "$WD"; }
 log "supervisor start: seasons=$SEASONS max_restarts=$MAX_RESTARTS"
 n=0
 while :; do
-  RUN="$REPO/logs/_capture_runtime_$(date -u +%Y%m%d_%H%M%S).log"
+  RUN="$REPO/logs/supervised_sweep_$(date -u +%Y%m%d_%H%M%S).log"
   log "launch #$((n + 1)) -> $RUN"
   ( cd "$REPO" && . "$HOME/.config/sdv/env" 2>/dev/null; \
-    PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 SCRAPE_WORKERS="${SCRAPE_WORKERS:-6}" \
-      "$PY" python/_capture_runtime.py "$SEASONS" >> "$RUN" 2>&1 )
+    SCRAPE_WORKERS="${SCRAPE_WORKERS:-6}" \
+      bash scripts/run_pipeline.sh -m backfill -k 10,11,12 -s "$SEASONS" >> "$RUN" 2>&1 )
   rc=$?
-  if grep -q 'sweep complete' "$RUN"; then
+  if [ "$rc" -eq 0 ]; then
     log "SWEEP COMPLETE (rc=$rc) — supervisor exiting"
     break
   fi
