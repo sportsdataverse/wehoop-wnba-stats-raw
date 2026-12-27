@@ -75,6 +75,7 @@ __pycache__/
 **/.superpowers/
 .venv/
 
-# NOT ignored on purpose: .bundles/ holds the per-season
-# wnba_stats_json_YYYY.tar.gz archives, which are TRACKED -- they are the
-# clone-free raw-store backend consumers fetch instead of cloning this tree.
+# Season bundles (wnba_stats_json_YYYY.tar.gz) are RELEASE-only since
+# 2026-12-27: the clone-free raw-store backend is the `wnba-stats-raw-json`
+# release. The copies git tracked were from 2026-07-29 and went stale.
+.bundles/

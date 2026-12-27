@@ -18,9 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # ~109k files under wnba_stats/ plus 30 .bundles/ tarballs. Smaller
-          # than the NBA sibling's 490k but still pointless to clone for offline
-          # tests, and the sparse form keeps the job at ~30s.
+          # ~109k files under wnba_stats/. Smaller than the NBA sibling's 490k
+          # but still pointless to clone for offline tests, and the sparse form keeps the job at ~30s.
           sparse-checkout: |
             python
             tests
