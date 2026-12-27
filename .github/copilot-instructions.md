@@ -8,9 +8,10 @@ and to `wehoop-wnba-raw` (the ESPN-side cache).
 
 Earlier revisions of this file called the repo a placeholder holding no
 scraper code. That is no longer true: it holds the Python scrapers
-(`python/`), bash entry points (`scripts/`), ~109k committed payloads under
-`wnba_stats/`, and 30 per-season `.bundles/wnba_stats_json_YYYY.tar.gz`
-archives that let consumers fetch a season without cloning the tree.
+(`python/`), bash entry points (`scripts/`) and ~109k committed payloads under
+`wnba_stats/`. The `wnba-stats-raw-json` release holds one
+`wnba_stats_json_YYYY.tar.gz` per season, so consumers can fetch a season
+without cloning the tree.
 
 Do not confuse with [`wehoop-wnba-raw`](https://github.com/sportsdataverse/wehoop-wnba-raw),
 the ESPN-side scraper. The two cover different upstream APIs:
