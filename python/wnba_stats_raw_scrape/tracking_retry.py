@@ -18,8 +18,12 @@ TRACKING = {
 
 
 def _teams(box: dict, gid: str) -> tuple[int, int]:
-    ids = box["homeTeamId"], box["awayTeamId"]
-    if box["gameId"] != gid or ids[0] == ids[1] or any(type(x) is not int or x <= 0 for x in ids):
+    ids = box.get("homeTeamId"), box.get("awayTeamId")
+    if (
+        box.get("gameId") != gid
+        or ids[0] == ids[1]
+        or any(type(x) is not int or x <= 0 for x in ids)
+    ):
         raise ValueError("bad tracking identity")
     return ids
 
@@ -89,13 +93,21 @@ def retry_tracking(path: Path, endpoint: str, gid: str, fetch: Callable[[], dict
         expected = None
     else:
         old = saved[key]
-        expected = _teams(old, gid)
         for side in ("homeTeam", "awayTeam"):
             team = old[side]
             if team is not None and (
                 not isinstance(team, dict) or team.get("teamId") or team.get("players")
             ):
                 raise ValueError("refusing to replace nonempty tracking data")
+
+        if old.get("gameId") not in (None, "", gid):
+            raise ValueError("saved shell belongs to another game")
+        try:
+            expected = _teams(old, gid)
+        except ValueError:
+            # Empty placeholders can have zero or absent top-level team IDs.
+            # Only the incoming capture can establish a valid pair in that case.
+            expected = None
 
     path.parent.mkdir(parents=True, exist_ok=True)
     # The bundle script archives whole numeric season directories. Stage

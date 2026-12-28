@@ -127,3 +127,32 @@ def test_real_noncanonical_clock_stays_outside_the_store(tmp_path):
     assert json.loads(
         (tmp_path / ".tracking-review" / f"{game}.tracking-review").read_bytes()
     ) == json.loads(full)
+
+
+@pytest.mark.parametrize("identity", ["zero", "missing", "wrong_game", "populated"])
+def test_retry_shell_with_unusable_ids(tmp_path, identity):
+    ep = "boxscoredefensivev2"
+    p = tmp_path / "season" / f"{GAME}.json"
+    p.parent.mkdir()
+    raw = capture(ep, GAME)
+    saved = json.loads(raw)
+    old = saved[TRACKING[ep]]
+    if identity != "populated":
+        old["homeTeam"] = old["awayTeam"] = None
+    old["homeTeamId"] = old["awayTeamId"] = 0
+    if identity == "missing":
+        del old["homeTeamId"]
+    if identity == "wrong_game":
+        old["gameId"] = GAME + "1"
+    before = json.dumps(saved).encode()
+    p.write_bytes(before)
+    if identity in ("wrong_game", "populated"):
+        with pytest.raises(ValueError):
+            retry_tracking(p, ep, GAME, lambda: pytest.fail("unsafe refresh"))
+        assert p.read_bytes() == before
+        return
+    with pytest.raises(ValueError):
+        retry_tracking(p, ep, GAME, lambda: saved)
+    assert p.read_bytes() == before
+    retry_tracking(p, ep, GAME, lambda: json.loads(raw))
+    assert json.loads(p.read_bytes()) == json.loads(raw)
