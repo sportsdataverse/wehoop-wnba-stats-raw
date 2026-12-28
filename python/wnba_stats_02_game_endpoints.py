@@ -43,6 +43,7 @@ from wnba_stats_raw_scrape._capture_runtime import (  # noqa: E402
     start_heartbeat,
     summarize_health,
 )
+from wnba_stats_raw_scrape.tracking_retry import TRACKING, retry_tracking  # noqa: E402
 
 
 def main(argv: list[str]) -> int:
@@ -99,20 +100,20 @@ def main(argv: list[str]) -> int:
             path = _raw_store_path(ep, gid, root=store)
             if _have(path):
                 continue
-            if path is not None and path.exists():
-                # The read-through store returns a file that exists, so drop
-                # the shell first; a failed fetch leaves a miss, not a shell.
-                path.unlink()
-            try:
-                _through_raw_store(
-                    ep,
-                    gid,
-                    lambda e=ep, g=gid: getattr(stats, f"{STATS_PREFIX}_{e}")(
-                        game_id=g, return_parsed=False, transport=transport
-                    ),
-                    store_dir=store,
-                    readonly=False,
+
+            def fetch(e=ep, g=gid):
+                return getattr(stats, f"{STATS_PREFIX}_{e}")(
+                    game_id=g, return_parsed=False, transport=transport
                 )
+
+            try:
+                existing = path is not None and path.exists()
+                if path is not None and ep in TRACKING:
+                    retry_tracking(path, ep, gid, fetch)
+                else:
+                    if existing:
+                        path.unlink()
+                    _through_raw_store(ep, gid, fetch, store_dir=store, readonly=False)
                 fetched += 1
             except Exception:  # noqa: BLE001 - a game-local failure must not kill the stage
                 failed += 1
