@@ -79,3 +79,6 @@ __pycache__/
 # 2026-12-27: the clone-free raw-store backend is the `wnba-stats-raw-json`
 # release. The copies git tracked were from 2026-07-29 and went stale.
 .bundles/
+
+# Isolated player data that failed the tracking checks.
+.tracking-review/

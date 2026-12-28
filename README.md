@@ -355,3 +355,7 @@ The data in this repository and its releases is licensed under the [Creative Com
 The license covers SportsDataverse's rights in the data: how it was collected, cleaned, joined and modeled. It doesn't grant rights a source holds itself, such as league or team names and logos or a provider's own terms, and it doesn't cover betting lines or odds that appear in the data.
 
 How this applies to private research, commercial use and upstream providers' terms: see [DATA-USE.md](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md).
+
+### Tracking retries
+
+Stage 02 checks the two team IDs, players and minutes before filling a missing or empty tracking file. Failed retries leave the old file intact. The first anomalous player sample for a game stays locally under the endpoint's `.tracking-review/` directory, outside season bundles. Check the log for its path. A provider clock such as `5:60` requires review. The scraper does not normalize it. As with the rest of the store, run only one writer per game.
