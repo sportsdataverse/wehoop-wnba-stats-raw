@@ -45,6 +45,13 @@ jobs:
           python-version: '3.12'
           cache-dependency-glob: uv.lock
 
+      # Moves the locked sportsdataverse-py to its newest main commit and commits uv.lock. If
+      # anything about it fails, the job goes on with the commit already locked.
+      - name: Refresh the sportsdataverse-py lock
+        uses: sportsdataverse/.github/actions/sdv-lock-refresh@main
+        with:
+          sync-args: --no-dev
+
       - name: Install
         run: uv sync --frozen --no-dev
 
