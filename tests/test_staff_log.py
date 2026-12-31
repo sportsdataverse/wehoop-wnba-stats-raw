@@ -1,4 +1,4 @@
-"""The dated coaching staff log, kept by the season sweep.
+"""The dated coaching staff log: kept by the season sweep, and complete in the store.
 
 ``commonteamroster`` lists today's staff only and a daily refresh replaces yesterday's
 file, so ``coachingstafflog/{season}/{team}.json`` is the only record of a coach who left.
@@ -11,10 +11,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from wnba_stats_raw_scrape._capture_runtime import LEAGUE_ID
 from wnba_stats_raw_scrape.season_capture import capture_season
 
 FIXTURES = Path(__file__).parent / "fixtures" / "staff_log"
+STORE = Path(__file__).resolve().parents[1] / "wnba_stats" / "json"
 LOS_ANGELES, NEW_YORK = "1611661320", "1611661313"
 BEFORE, AFTER = "2026-10-31", "2026-12-23"
 
@@ -78,3 +80,28 @@ def test_an_answer_without_any_coach_closes_nobody(tmp_path: Path) -> None:
     log = _log(tmp_path, NEW_YORK)
     assert len(log) == 6
     assert not any(r["GONE_BY"] for r in log)
+
+
+@pytest.mark.archive
+def test_every_coach_in_a_logged_season_is_in_the_log() -> None:
+    seasons = sorted(p for p in (STORE / "coachingstafflog").glob("*") if p.is_dir())
+    assert seasons, "no season has a staff log"
+    missing = []
+    for season in seasons:
+        for path in sorted((STORE / "commonteamroster" / season.name).glob("*.json")):
+            coaches = _rows(json.loads(path.read_text("utf-8")), "Coaches")
+            if not coaches:
+                continue
+            log_path = season / path.name
+            log = (
+                _rows(json.loads(log_path.read_text("utf-8")), "CoachingStaffLog")
+                if log_path.exists()
+                else []
+            )
+            known = {(r["COACH_ID"], r["COACH_TYPE"]) for r in log}
+            missing += [
+                (season.name, path.stem, c["COACH_NAME"], c["COACH_TYPE"])
+                for c in coaches
+                if (c["COACH_ID"], c["COACH_TYPE"]) not in known
+            ]
+    assert not missing
