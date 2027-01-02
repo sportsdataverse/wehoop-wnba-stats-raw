@@ -1,7 +1,7 @@
 # CLAUDE.md — wehoop-wnba-stats-raw
 
 Raw store of **WNBA Stats API** (`stats.wnba.com`) payloads plus the league's official injury
-report PDFs. Read [`README.md`](README.md) for the layout and [`RUNBOOK.md`](RUNBOOK.md) before
+report PDFs and referee crews (`official.nba.com`). Read [`README.md`](README.md) for the layout and [`RUNBOOK.md`](RUNBOOK.md) before
 running or changing a stage. Downstream is
 [`wehoop-wnba-stats-data`](https://github.com/sportsdataverse/wehoop-wnba-stats-data): a push
 under `wnba_stats/json/**` starts its compile, except `injury_report/`. Distinct from

@@ -39,6 +39,7 @@ py-modules = [
     "wnba_stats_02_game_endpoints",
     "wnba_stats_03_period_boxscores",
     "wnba_stats_04_injury_report",
+    "wnba_stats_05_referee_assignments",
     # 10s = additive top-ups, 20s = repair, 99 = index rebuild. The bands leave
     # room to add a stage without renumbering its neighbours.
     "wnba_stats_10_leaguegamelog_player_topup",

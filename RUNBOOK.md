@@ -15,6 +15,7 @@ schedule-master rebuild, and neither having the other's.
 | 10 | `10_season_endpoints.sh` | Season-level payloads. Persists `leaguegamelog`, the game index 11 and 12 read back | yes | **yes** |
 | 11 | `11_game_endpoints.sh` | Per-game whole-game payloads | yes | **yes** |
 | 12 | `12_period_boxscores.sh` | Per-period boxscores (the four quarters from 2006 on), sized from each game's persisted play-by-play | yes | **yes** |
+| 16 | `16_referee_assignments.sh` | The WNBA's referee crews for the last 7 days, from `official.nba.com` | yes | **yes** |
 | 20 | `20_refill_empty.sh` | Deletes payloads persisted as empty and refetches them | yes | **yes** |
 | 30 | `30_schedule_master.sh` | Rebuilds the schedule master + coverage index | yes | no |
 | 40 | `40_commit.sh` | Commit + push, one commit per season | yes | no |
@@ -22,6 +23,8 @@ schedule-master rebuild, and neither having the other's.
 
 Stage 30 is **advisory**: the master is a claim *about* the payloads, so a
 failure there does not stop stage 40 from committing the payloads themselves.
+Stage 16 is advisory too: it is a separate site, and the next run asks for the same
+days again. For a range, set `REFEREE_DATES=2026-05-01:2026-10-31`.
 Every other stage stops the chain on failure.
 
 The capture stages 10 → 11 → 12 are ordered by a DATA dependency through the
@@ -40,6 +43,7 @@ convention as the `-data` siblings' `wnba_stats_NN_*_creation.py`.
 | 02 | `wnba_stats_02_game_endpoints.py` | one payload per game per endpoint | `leaguegamelog` on disk | `11_game_endpoints.sh` |
 | 03 | `wnba_stats_03_period_boxscores.py` | per-period boxscores | `leaguegamelog` + each game's `playbyplayv3` on disk | `12_period_boxscores.sh` |
 | 04 | `wnba_stats_04_injury_report.py` | the official injury report, one file per date | the league's PDFs, not `stats.wnba.com` | `.github/workflows/injury_report.yml` |
+| 05 | `wnba_stats_05_referee_assignments.py` | referee crews, one file per game date | `official.nba.com`, not `stats.wnba.com` | `16_referee_assignments.sh` |
 | 10 | `wnba_stats_10_leaguegamelog_player_topup.py` | PLAYER variant of `leaguegamelog` | — | **no mode** — run manually |
 | 20 | `wnba_stats_20_refill_empty.py` | repair: empty `{}` payloads | the store | `20_refill_empty.sh` |
 | 99 | `wnba_stats_99_schedule_master_creation.py` | schedule master + coverage index | the whole store | `30_schedule_master.sh` |

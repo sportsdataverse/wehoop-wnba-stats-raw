@@ -59,7 +59,7 @@ current_season() {
 case "$MODE" in
   daily)
     SEASONS="${SEASONS:-$(current_season)}"
-    STAGES="${ONLY:-10,11,12,30,40}"
+    STAGES="${ONLY:-10,11,12,16,30,40}"
     export SCRAPE_WORKERS="${SCRAPE_WORKERS:-4}"
     # Re-fetch season-level payloads that already exist. Resume-on-presence froze
     # the current season's leaguegamelog (the game index stages 11/12 read) at
@@ -86,7 +86,9 @@ LOG="logs/pipeline_${MODE}_$(date -u +%Y%m%d_%H%M%S).log"
 
 # Stage 30 is advisory: the schedule master is a claim ABOUT the payloads, so a
 # failure there must not stop stage 40 from committing the payloads themselves.
-NON_FATAL="30"
+# So is stage 16: official.nba.com is a separate source, and it asks for the same
+# 7 days again tomorrow.
+NON_FATAL="16,30"
 
 {
   echo "[run] mode=$MODE seasons=$SEASONS stages=$STAGES"

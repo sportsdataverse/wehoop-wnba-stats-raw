@@ -11,7 +11,8 @@ on:
   push:
     paths:
       - 'wnba_stats/json/**'
-      # wehoop-wnba-stats-data does not read these, so they must not start a compile
+      # wehoop-wnba-stats-data compiles these, but the injury-report workflow pushes every night of
+      # the year. The morning push above starts the compile that reads them.
       - '!wnba_stats/json/injury_report/**'
   workflow_dispatch:
 

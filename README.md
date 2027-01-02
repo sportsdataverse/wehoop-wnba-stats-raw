@@ -51,7 +51,8 @@ flowchart TB;
         A0[scripts/daily_refresh.sh]-->A1[python/wnba_stats_01_season_endpoints.py];
         A1[python/wnba_stats_01_season_endpoints.py]-->A2[python/wnba_stats_02_game_endpoints.py];
         A2[python/wnba_stats_02_game_endpoints.py]-->A3[python/wnba_stats_03_period_boxscores.py];
-        A3[python/wnba_stats_03_period_boxscores.py]-->A4[python/wnba_stats_10_leaguegamelog_player_topup.py];
+        A3[python/wnba_stats_03_period_boxscores.py]-->A35[python/wnba_stats_05_referee_assignments.py];
+        A35[python/wnba_stats_05_referee_assignments.py]-->A4[python/wnba_stats_10_leaguegamelog_player_topup.py];
         A4[python/wnba_stats_10_leaguegamelog_player_topup.py]-->A5[python/wnba_stats_20_refill_empty.py];
         A5[python/wnba_stats_20_refill_empty.py]-->A6[python/wnba_stats_99_schedule_master_creation.py];
         A6[python/wnba_stats_99_schedule_master_creation.py]-->A7[ops/publish_season_bundles.sh];
@@ -204,6 +205,8 @@ wehoop-wnba-stats-raw/
 │   ├── wnba_stats_01_season_endpoints.py
 │   ├── wnba_stats_02_game_endpoints.py
 │   ├── wnba_stats_03_period_boxscores.py
+│   ├── wnba_stats_04_injury_report.py
+│   ├── wnba_stats_05_referee_assignments.py
 │   ├── wnba_stats_10_leaguegamelog_player_topup.py
 │   ├── wnba_stats_20_refill_empty.py
 │   └── wnba_stats_99_schedule_master_creation.py
@@ -273,6 +276,7 @@ Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `s
 - `python/wnba_stats_02_game_endpoints.py`
 - `python/wnba_stats_03_period_boxscores.py`
 - `python/wnba_stats_04_injury_report.py`
+- `python/wnba_stats_05_referee_assignments.py`
 - `python/wnba_stats_10_leaguegamelog_player_topup.py`
 - `python/wnba_stats_20_refill_empty.py`
 - `python/wnba_stats_99_schedule_master_creation.py`
